@@ -2837,13 +2837,13 @@ class Behaviour(ABC):
         return output
 
 
-    def sync_vis(self, vr_session):
+    def sync_vis(self, vis_session):
         """
-        Synchronise each pixels stream with virtual reality data.
+        Synchronise each pixels stream with visual data.
 
         params
         ===
-        vr: class, virtual reality session object.
+        vr: class, visual session object.
         """
         streams = self.files["pixels"]
 
@@ -2856,9 +2856,10 @@ class Behaviour(ABC):
             )
 
             logging.info(
-                f"\n> Synchonising {self.name} {stream_id} pixels data with vr."
+                f"\n> Synchonising {self.name} {stream_id} pixels data with "
+                "visual."
             )
-            stream.sync_vis(vr_session)
+            stream.sync_vis(vis_session)
 
         return None
 

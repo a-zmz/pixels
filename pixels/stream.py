@@ -60,7 +60,7 @@ class Stream:
 
     def _map_trials(self, label, event, end_event=None):
         # get synched pixels stream with vr and action labels
-        synched_vr, action_labels = self.get_synched_vr()
+        synched_vis, action_labels = self.get_synched_vis()
 
         # get action and event label file
         outcomes = action_labels["outcome"]
@@ -89,13 +89,13 @@ class Stream:
 
         # make sure trials have both starts and ends, some trials ended before
         # the end_event, and some dark trials are not in dark at start event 
-        start_ids = synched_vr.iloc[selected_starts].trial_count
+        start_ids = synched_vis.iloc[selected_starts].trial_count
 
         if end_event:
             # map starts by end event
             ends = np.flatnonzero(events & end_event.value)
             selected_ends = trials[np.isin(trials, ends)]
-            end_ids = synched_vr.iloc[selected_ends].trial_count
+            end_ids = synched_vis.iloc[selected_ends].trial_count
             # get unique trial ids if there is an end event 
             common_ids = np.intersect1d(start_ids, end_ids)
             if len(start_ids) != len(end_ids):
@@ -137,10 +137,10 @@ class Stream:
             return None
 
         # get synched vr
-        synched_vr, _ = self.get_synched_vr()
+        synched_vis, _ = self.get_synched_vis()
 
         # get vr variable of all trials
-        data = synched_vr.loc[:, vr_variable]
+        data = synched_vis.loc[:, vr_variable]
         data_val = data.to_numpy()
         data_idx = data.index.to_numpy()
 
@@ -170,13 +170,13 @@ class Stream:
             # make sure to only get the included trials' starting positions,
             # i.e., the one with start and end event, not all trials in the
             # label by aligning trial ids
-            all_ids = synched_vr.trial_count.iloc[trial_start_idx].values
+            all_ids = synched_vis.trial_count.iloc[trial_start_idx].values
             start_idx = trial_start_idx[np.isin(all_ids, trial_ids)]
         else:
             start_idx = selected_starts.copy()
 
         # get start positions
-        start_pos = synched_vr.position_in_tunnel.values[start_idx].astype(int)
+        start_pos = synched_vis.position_in_tunnel.values[start_idx].astype(int)
 
         if not end_event:
             trial_start_map = dict(zip(trial_ids.unique(), start_pos))
@@ -774,29 +774,29 @@ class Stream:
         return spike_times
 
 
-    def sync_vis(self, vr_session):
+    def sync_vis(self, vis_session):
         # get action labels & synched vr path
         action_labels = self.session.get_action_labels()[self.stream_num]
-        synched_vr_path = self.session.find_file(
-            self.behaviour_files["vr_synched"][self.stream_num],
+        synched_vis_path = self.session.find_file(
+            self.behaviour_files["vis_synched"][self.stream_num],
         )
-        if action_labels and synched_vr_path:
+        if action_labels and synched_vis_path:
             logging.info(f"\n> {self.stream_id} from {self.session.name} is "
                          "already synched with vr.")
         else:
-            self._sync_vis(vr_session)
+            self._sync_vis(vis_session)
 
         return None
 
 
-    def _sync_vis(self, vr_session):
+    def _sync_vis(self, vis_session):
         # get synchronised vr path
-        synched_vr_path = vr_session.cache_dir + "synched/" +\
-                    vr_session.name + "_vr_synched.h5"
+        synched_vis_path = vis_session.cache_dir / "synched/" /\
+                    f"{vis_session.name}_vis_synched.h5"
 
         try:
-            synched_vr = file_utils.read_hdf5(synched_vr_path)
-            logging.info("\n> synchronised vr loaded")
+            synched_vis = file_utils.read_hdf5(synched_vis_path)
+            logging.info("\n> synchronised data loaded")
         except:
             # get spike data
             spike_data = self.session.find_file(
@@ -834,24 +834,27 @@ class Stream:
             # from 145s onwards, see if it matches with vr frames from 100s
             # onwards
 
-            # get the rise and fall edges in pixels sync
-            pixels_edges = np.where(np.diff(pixels_syncs) != 0)[0] + 1
+            # get the rise and fall edges in pixels sync, i.e., first 1 in rise
+            # and first 0 in fall
+            pixels_edges = np.where(
+                np.diff(pixels_syncs.values.squeeze()) != 0
+            )[0] + 1
             # convert value into their index to calculate all timestamps
             pixels_idx = np.arange(pixels_syncs.shape[0])
 
-            synched_vr = vr_session.sync_streams(
+            synched_vis = vis_session.sync_streams(
                 self.SAMPLE_RATE,
                 pixels_edges,
-                pixels_idx,
+                rec_duration=pixels_syncs.index[-1],
             )
 
-        synched_vr_file = self.behaviour_files["vr_synched"][self.stream_num]
+        synched_vr_file = self.behaviour_files["vis_synched"][self.stream_num]
         try:
             assert self.session.find_file(synched_vr_file)
         except:
             file_utils.write_hdf5(
                 self.processed / synched_vr_file,
-                synched_vr,
+                synched_vis,
             )
 
         # get action label dir
@@ -860,8 +863,8 @@ class Stream:
 
         # extract and save action labels
         action_labels = self.session._extract_action_labels(
-            vr_session,
-            synched_vr,
+            vis_session,
+            synched_vis,
         )
         labels_dict = action_labels._asdict()
         np.savez_compressed(
@@ -888,18 +891,18 @@ class Stream:
         return None
 
 
-    def get_synched_vr(self):
+    def get_synched_vis(self):
         """
-        Get synchronised vr data and action labels.
+        Get synchronised visual stimulation data and action labels.
         """
         action_labels = self.session.get_action_labels()[self.stream_num]
 
-        synched_vr_path = self.session.find_file(
-            self.behaviour_files["vr_synched"][self.stream_num],
+        synched_vis_path = self.session.find_file(
+            self.behaviour_files["vis_synched"][self.stream_num],
         )
-        synched_vr = file_utils.read_hdf5(synched_vr_path)
+        synched_vis = file_utils.read_hdf5(synched_vis_path)
 
-        return synched_vr, action_labels
+        return synched_vis, action_labels
 
     
     @cacheable
