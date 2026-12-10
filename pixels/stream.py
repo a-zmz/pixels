@@ -804,29 +804,42 @@ class Stream:
                 copy=True,
             )
 
-            # get sync pulses
-            sync_map = ioutils.read_bin(spike_data, 385, 384)
-            # ensure only 64 & 0 are included, assign the rest to 0
-            # NOTE: if we do some sophsiticated things in sync then clearly
-            # define those values here, and assign glitches to 0
-            #clean_sync = sync_map.copy()
-            #clean_sync[~((clean_sync == 64) | (clean_sync == 0))] = 0
-            #syncs = signal.binarise(clean_sync)
-            syncs = signal.binarise(sync_map)
-            del sync_map
-            gc.collect()
+            syncs_path = self.cache / f"{self.session.name}_syncs.h5"
+            try:
+                pixels_syncs = ioutils.read_hdf5(syncs_path, key="syncs")
+            except:
+                # get sync pulses
+                sync_map = ioutils.read_bin(spike_data, 385, 384)
+                # ensure only 64 & 0 are included, assign the rest to 0
+                # NOTE: if we do some sophsiticated things in sync then clearly
+                # define those values here, and assign glitches to 0
+                #clean_sync = sync_map.copy()
+                #clean_sync[~((clean_sync == 64) | (clean_sync == 0))] = 0
+                #syncs = signal.binarise(clean_sync)
+                syncs = signal.binarise(sync_map)
+                del sync_map
+                gc.collect()
 
-            # >>>> resample pixels sync pulse to sample rate >>>>
-            # get ap data sampling rate
-            spike_samp_rate = int(self.session.ap_meta[0]['imSampRate'])
-            # downsample pixels sync pulse
-            downsampled = signal.decimate(
-                array=syncs,
-                from_hz=spike_samp_rate,
-                to_hz=self.SAMPLE_RATE,
-            )
-            # binarise to avoid non integers
-            pixels_syncs = signal.binarise(downsampled)
+                # >>>> resample pixels sync pulse to sample rate >>>>
+                # get ap data sampling rate
+                spike_samp_rate = int(self.session.ap_meta[0]['imSampRate'])
+                # downsample pixels sync pulse
+                downsampled = signal.decimate(
+                    array=syncs,
+                    from_hz=spike_samp_rate,
+                    to_hz=self.SAMPLE_RATE,
+                )
+                # binarise to avoid non integers
+                pixels_syncs = pd.DataFrame(
+                    {"pixels_sync": signal.binarise(downsampled)}
+                )
+
+                syncs_path.parent.mkdir(parents=True, exist_ok=True)
+                ioutils.write_hdf5(
+                    syncs_path,
+                    pixels_syncs,
+                    key="syncs",
+                )
             # <<<< resample pixels sync pulse to sample rate <<<<
 
             # TODO apr 11 2025:
