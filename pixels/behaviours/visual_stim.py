@@ -42,16 +42,119 @@ class VisualStim(Behaviour):
          - `outcomes_arr[i]` := the trial‐outcome (one and only one TrialType)
            at i
         """
-        N = len(data)
+        # concat data and sort by time
+        df = pd.concat(
+            data,
+            names=["stim_type", "timestamp"],
+        ).reset_index("stim_type").sort_index()
+
+        N = len(df)
         stim_type_arr = np.zeros(N, dtype=np.int64)
-        outcomes_arr = np.zeros(N, dtype=np.int64)
         events_arr = np.zeros(N, dtype=np.uint64)
 
+        ''' >>> stamp events >>> '''
+        # pre and post stim dark
+        in_dark = np.array(
+            [StimulusType.from_str(stat).in_dark for stat in df.stim_type]
+        )
+        dark_on = np.where(in_dark)[0][::2]
+        np.bitwise_or.at(events_arr, dark_on, np.uint64(Events.dark_on))
+        dark_off = np.where(in_dark)[0][1::2]
+        np.bitwise_or.at(events_arr, dark_off, np.uint64(Events.dark_off))
 
+        # stamp session start when pre dark starts
+        np.bitwise_or.at(
+            events_arr,
+            dark_on[0],
+            np.uint64(Events.session_start),
+        )
+
+        # stamp session end when post dark ends
+        np.bitwise_or.at(
+            events_arr,
+            dark_off[-1],
+            np.uint64(Events.session_end),
+        )
+
+        # check screen status
+        is_uniform = np.array(
+            [ScreenStatus.from_str(stat).uniform for stat in df.status]
+        )
+        is_gray = (df.status == "grey").values & ~in_dark
+        is_black = (df.status == "black").values & ~in_dark
+        is_static = np.array(
+            [ScreenStatus.from_str(stat).static for stat in df.status]
+        )
+        is_drifting = np.array(
+            [ScreenStatus.from_str(stat).drifting for stat in df.status]
+        )
+        is_movie = np.array(
+            [ScreenStatus.from_str(stat) == ScreenStatus.MOVIE for stat in df.status]
+        )
+
+        for (state, on_flag, off_flag) in (
+            (is_static, Events.static_on, Events.static_off),
+            (is_drifting, Events.drift_on, Events.drift_off),
+            (is_gray, Events.gray_on, Events.gray_off),
+            (is_black, Events.black_on, Events.black_off),
+        ):
+            self._stamp_edges(
+                array=events_arr,
+                state=state,
+                on_flag=np.uint64(on_flag),
+                off_flag=np.uint64(off_flag),
+            )
+
+        # stamp trial ends
+        end_bool = np.zeros(N, dtype=bool)
+        gaps = np.where(df.index.diff() > 1)[0] - 1
+        # add last end
+        gaps = np.append(gaps, df.index.get_indexer([df.index[-1]]))
+        end_bool[gaps] = True
+        # end of stims, not in dark
+        stim_end = end_bool & ~in_dark
+
+        assert np.all(df.iloc[stim_end, :].status == "end")
+        # check number of trials
+        assert df.iloc[stim_end, :].shape[0] == df.trial_id.nunique()
+        np.bitwise_or.at(events_arr, gaps, np.uint64(Events.trial_end))
+
+        # add first start
+        starts = np.insert(gaps[:-1]+1, 0, 0)
+        # double check if screen at start of trial is static or uniform
+        assert np.all(is_uniform[starts] | is_static[starts])
+
+        # stamp trial starts
+        start_bool = np.zeros(N, dtype=bool)
+        start_bool[starts] = True
+        # start of stims, not in dark
+        trial_start = start_bool & ~in_dark
+
+        # check number of trials
+        assert df.iloc[trial_start, :].shape[0] == df.trial_id.nunique()
+        np.bitwise_or.at(
+            events_arr,
+            np.where(trial_start)[0],
+            np.uint64(Events.trial_start),
+        )
+        ''' <<< stamp events <<< '''
+
+        ''' >>> stamp stim params >>> '''
+        groups = df.iloc[~in_dark, :].groupby("stim_type")
+        for stim_type, group in groups:
+            # do not stamp end row to avoid confusion
+            dropped = group.query("status != 'end'")
+            # get labels
+            labels = stim_labels(dropped, StimulusType.from_str(stim_type))
+            # get index
+            group_idx = df.index.get_indexer(dropped.index)
+            # stamp
+            stim_type_arr[group_idx] = labels
+        ''' <<< stamp stim params <<< '''
+        
         # return typed arrays
         return LabeledEvents(
-            timestamps = data.index.values,
-            stim_type = stim_type,
-            outcome = outcomes_arr,
+            timestamps = df.index.values,
+            stim_type = stim_type_arr,
             events = events_arr,
         )
