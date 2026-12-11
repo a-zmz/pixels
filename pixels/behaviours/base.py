@@ -255,8 +255,24 @@ class Behaviour(ABC):
                     copytree(backup, processed)
             return processed
 
-        if processed.exists():
+        elif processed.exists() and hasattr(self, "backup")\
+            and (not backup.exists()):
+            if copy:
+                logging.info(
+                    f"\n    {self.name}: Copying {name} to backup"
+                )
+                try:
+                    copyfile(processed, backup)
+                except IsADirectoryError:
+                    copytree(processed, backup)
             return processed
+
+        elif processed.exists() or backup.exists():
+            return processed
+
+        elif (not processed.exists())\
+            and ((not processed.exists()) or (not hasattr(self, "backup"))):
+            return None
 
         interim = self.interim / name
         if interim.exists():
