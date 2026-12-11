@@ -20,13 +20,21 @@ class LabeledEvents(NamedTuple):
     """Return type: timestamps + int fields for stim_type, outcome & events."""
     timestamps: np.ndarray # shape (N,)
     stim_type: np.ndarray # shape (N,) dtype int64
-    outcome: np.ndarray # shape (N,) dtype int64
     events: np.ndarray # shape (N,) dtype uint64
 
 
-# TODO nov 11 2026 continue here
-# each trial we need four values?
 class VisualStim(Behaviour):
+    @staticmethod
+    def _stamp_edges(array, state, on_flag, off_flag):
+        """
+        Stamp on_flag at the first and off_flag at the last sample of every True run.
+        """
+        d = np.diff(np.asarray(state, dtype=np.int8), prepend=0, append=0)
+        # rises, first 1
+        np.bitwise_or.at(array, np.flatnonzero(d == 1), on_flag)
+        # falls, last 1
+        np.bitwise_or.at(array, np.flatnonzero(d == -1) - 1, off_flag)
+
     def _extract_action_labels(self, session, data) -> LabeledEvents:
         """
         Go over every frame in data and assign:
