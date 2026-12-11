@@ -83,7 +83,7 @@ def get_data_files(data_dir, session_name):
     }
 
     behaviour = {
-        "vr_synched": [],
+        "vis_synched": [],
         "action_labels": [],
         "pupil_raw": pupil_raw,
     }
@@ -115,8 +115,8 @@ def get_data_files(data_dir, session_name):
             if not "20230712" in str(base_name):
                 assert 0
 
-        behaviour["vr_synched"].append(base_name.with_name(
-            f"{session_name}_{probe_id}_vr_synched.h5"
+        behaviour["vis_synched"].append(base_name.with_name(
+            f"{session_name}_{probe_id}_vis_synched.h5"
         ))
         behaviour["action_labels"].append(base_name.with_name(
             f"action_labels_{probe_id}.npz"

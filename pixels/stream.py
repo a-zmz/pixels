@@ -861,12 +861,12 @@ class Stream:
                 rec_duration=pixels_syncs.index[-1],
             )
 
-        synched_vr_file = self.behaviour_files["vis_synched"][self.stream_num]
+        synched_vis_file = self.behaviour_files["vis_synched"][self.stream_num]
         try:
-            assert self.session.find_file(synched_vr_file)
+            assert self.session.find_file(synched_vis_file)
         except:
             file_utils.write_hdf5(
-                self.processed / synched_vr_file,
+                self.processed / synched_vis_file,
                 synched_vis,
             )
 
@@ -889,8 +889,8 @@ class Stream:
         if hasattr(self.session, "backup"):
             # copy to backup if backup setup
             copyfile(
-                self.processed / synched_vr_file,
-                self.session.backup / synched_vr_file,
+                self.processed / synched_vis_file,
+                self.session.backup / synched_vis_file,
             )
             copyfile(
                 action_labels_path,
