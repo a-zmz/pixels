@@ -4,7 +4,6 @@ This module provides visual stim task specific operations.
 
 from __future__ import annotations
 
-from enum import IntFlag, IntEnum, auto, unique
 from typing import NamedTuple
 
 import numpy as np
@@ -13,12 +12,9 @@ import pandas as pd
 from pixels import PixelsError
 from pixels.behaviours import Behaviour
 from pixels.configs import *
-from pixels.constants import SAMPLE_RATE, V1_SPIKE_LATENCY
 
-# TODO dec 7 2026 check what to import!
-from visual_stim.base import Stim, ScreenStatus, StimulusType, Events, stim_labels
-#from visual_stim.base import (StimulusType, Movie, ScreenStatus,
-#                             GratingWaveStyle, label_trial, stim_label)
+from visual_stim.base import (Stim, ScreenStatus, StimulusType, Events,
+                            stim_labels)
 
 class LabeledEvents(NamedTuple):
     """Return type: timestamps + int fields for stim_type, outcome & events."""
