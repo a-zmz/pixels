@@ -270,10 +270,6 @@ class Behaviour(ABC):
         elif processed.exists() or backup.exists():
             return processed
 
-        elif (not processed.exists())\
-            and ((not processed.exists()) or (not hasattr(self, "backup"))):
-            return None
-
         interim = self.interim / name
         if interim.exists():
             return interim
