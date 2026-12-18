@@ -349,7 +349,7 @@ class Stream:
         ===
         df, output from individual functions according to data type.
         """
-        if not (event.name == event.gray_on.name
+        if not (event.name == event.trial_start.name
             and end_event.name == end_event.trial_end.name
             and units.name == "all"
         ):
@@ -660,16 +660,16 @@ class Stream:
         trials = self.align_full_trials(
             units=self.session.select_units(name="all"),
             label=getattr(label, label_name),
-            event=event.gray_on,
+            event=event.trial_start,
             sigma=sigma,
-            end_event=end_event.trial_end, # NOTE: ALWAYS the last arg
+            end_event=event.trial_end, # NOTE: ALWAYS the last arg
         )
 
         # get timestamps and trial ids of all trials of current label
         _, _, _, trial_start_t, _, all_trial_ids = self._map_trials(
             label,
-            event.gray_on,
-            end_event.trial_end,
+            event.trial_start,
+            event.trial_end,
         )
         # get trial ids of target events
         _, _, _, start_t, end_t, trial_ids = self._map_trials(
