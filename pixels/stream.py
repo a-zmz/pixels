@@ -362,8 +362,15 @@ class Stream:
             f"<{label.name}> trials, from {event.name} to "
             f"{end_event.name}, with {sigma} ms sigma."
         )
+
+        if "VR" in type(self.session).__name__:
+            has_position = True
+        else:
+            has_position = False
+
         return self._get_aligned_trials(
             label, event, units=units, sigma=sigma, end_event=end_event,
+            has_position=has_position,
             )
 
 
@@ -427,15 +434,8 @@ class Stream:
 
     def _get_aligned_trials(
         self, label, event, units=None, sigma=None, end_event=None,
+        has_position=True,
     ):
-        # get positions
-        positions = self.get_vr_variable(
-            label,
-            event,
-            end_event,
-            "position_in_tunnel",
-        )
-
         # get spikes and firing rate
         _, output = self._get_spikes(
             units,
@@ -444,7 +444,16 @@ class Stream:
             sigma,
             end_event,
         )
-        output["positions"] = positions
+
+        if has_position:
+            # get positions
+            positions = self.get_vr_variable(
+                label,
+                event,
+                end_event,
+                "position_in_tunnel",
+            )
+            output["positions"] = positions
 
         return output
 
