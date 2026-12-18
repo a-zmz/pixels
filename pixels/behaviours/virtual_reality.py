@@ -318,9 +318,16 @@ class VR(Behaviour):
             masks[event_off] = trials.apply(self._last_index)
 
 
-        # >>>> trial ends >>>>
         gray_on_t = masks[Events.gray_on]
 
+        # >>>> trial starts >>>>
+        masks[Events.trial_start] = gray_on_t
+        assert 0
+        # TODO dec 17 2026
+        # trial starts when gray on
+        # <<<< trial starts <<<<
+
+        # >>>> trial ends >>>>
         # for non punished trials, right before gray on is when trial ends, plus
         # the last frame of the session
         trial_ends_t = gray_on_t.copy()
@@ -392,6 +399,31 @@ class VR(Behaviour):
                 return None
             return group_df.index[mask].min()
 
+        # TODO dec 17 2026
+        # consider to change trial_start to gray_on so that in align_trials when
+        # aligning full trials we could simply use trial_start as trial start
+        # events
+
+        # hence we need to double check if light on and trial start are
+        # equivalent, do:
+        """
+        world = self._get_world_masks(data)
+        light = self._get_condition_masks(data).light_trials
+
+        tunnel_start = data[world.in_tunnel].groupby("trial_count").apply(self._first_index)
+        light_start = data[world.in_light].groupby("trial_count").apply(self._first_index)
+
+        comp = pd.concat([tunnel_start, light_start], axis=1, keys=["tunnel", "light"])
+        comp = comp.loc[comp.index.isin(data.loc[light, "trial_count"].unique())]
+
+        print((comp["tunnel"] == comp["light"]).value_counts(dropna=False))
+
+        # any non-light worlds inside the tunnel mask during light trials?
+        print(data.loc[world.in_tunnel & light, "world_index"].unique())
+
+        """
+        assert 0
+
         # >>> distance travelled before dark onset per trial >>>
         # NOTE: this applies to light trials too to keep data symetrical
         # AL remove pre_dark_len + 10cm in all his data
@@ -447,6 +479,8 @@ class VR(Behaviour):
         )
         masks[Events.landmark0_on] = landmark0_on
 
+        # TODO dec 9 2026 double check if this is the last sample at landmark 0,
+        # if not change it to that to be consistent with others
         # last frame of black wall
         landmark0_off = early_trials.apply(
             lambda df: _first_post_mark(df, black_off)
