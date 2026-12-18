@@ -577,7 +577,14 @@ class VR(Behaviour):
 
 
     def _get_index(self, df: pd.DataFrame, index) -> int:
-        return df.index.get_indexer(index)
+        index = np.asarray(index, dtype=float)
+        # event didn't happen in that trial
+        index = index[~np.isnan(index)].astype(np.int64)
+        pos = df.index.get_indexer(index)
+        if (pos < 0).any():
+            raise PixelsError(f"{(pos < 0).sum()} event samples outside data, "
+                              f"e.g. {index[pos < 0][:5].tolist()}")
+        return pos
 
     # -------------------------------------------------------------------------
     #  Outcome mapping
