@@ -198,8 +198,7 @@ class Stream:
         return df
 
 
-    #@cacheable(cache_format="zarr")
-    def _get_vr_spikes(self, units, label, event, sigma, end_event):
+    def _get_spikes(self, units, label, event, sigma, end_event):
         logging.info(
             f"\n> Getting {self.session.name} {self.stream_id} spikes."
         )
@@ -438,7 +437,7 @@ class Stream:
         )
 
         # get spikes and firing rate
-        _, output = self._get_vr_spikes(
+        _, output = self._get_spikes(
             units,
             label,
             event,
@@ -1462,7 +1461,7 @@ class Stream:
         )
 
         # get spikes
-        stacked_spikes, _ = self._get_vr_spikes(
+        stacked_spikes, _ = self._get_spikes(
             units,
             label,
             event,
