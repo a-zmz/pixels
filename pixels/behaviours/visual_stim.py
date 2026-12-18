@@ -57,22 +57,30 @@ class VisualStim(Behaviour):
         in_dark = np.array(
             [StimulusType.from_str(stat).in_dark for stat in df.stim_type]
         )
-        dark_on = np.where(in_dark)[0][::2]
-        np.bitwise_or.at(events_arr, dark_on, np.uint64(Events.dark_on))
-        dark_off = np.where(in_dark)[0][1::2]
-        np.bitwise_or.at(events_arr, dark_off, np.uint64(Events.dark_off))
 
+        # treat darks as trials too
+        self._stamp_edges(
+            array=events_arr,
+            state=in_dark,
+            on_flag=np.uint64(Events.trial_start),
+            off_flag=np.uint64(Events.trial_end),
+        )
+
+        dark_diff = np.diff(
+            np.asarray(in_dark, dtype=np.int8),
+            prepend=0,
+            append=0,
+        )
         # stamp session start when pre dark starts
         np.bitwise_or.at(
             events_arr,
-            dark_on[0],
+            np.flatnonzero(dark_diff == 1)[0],
             np.uint64(Events.session_start),
         )
-
         # stamp session end when post dark ends
         np.bitwise_or.at(
             events_arr,
-            dark_off[-1],
+            (np.flatnonzero(dark_diff == -1) - 1)[-1],
             np.uint64(Events.session_end),
         )
 
@@ -93,6 +101,7 @@ class VisualStim(Behaviour):
         )
 
         for (state, on_flag, off_flag) in (
+            (in_dark, Events.dark_on, Events.dark_off),
             (is_static, Events.static_on, Events.static_off),
             (is_drifting, Events.drift_on, Events.drift_off),
             (is_gray, Events.gray_on, Events.gray_off),
@@ -140,7 +149,7 @@ class VisualStim(Behaviour):
         ''' <<< stamp events <<< '''
 
         ''' >>> stamp stim params >>> '''
-        groups = df.iloc[~in_dark, :].groupby("stim_type")
+        groups = df.groupby("stim_type")
         for stim_type, group in groups:
             # do not stamp end row to avoid confusion
             dropped = group.query("status != 'end'")
