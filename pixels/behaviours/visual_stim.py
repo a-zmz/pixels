@@ -160,7 +160,7 @@ class VisualStim(Behaviour):
             # stamp
             stim_type_arr[group_idx] = labels
         ''' <<< stamp stim params <<< '''
-        
+
         # return typed arrays
         return LabeledEvents(
             timestamps = df.index.values,
