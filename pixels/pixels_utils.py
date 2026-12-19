@@ -704,6 +704,11 @@ def curate_units(sa):
     unit_idx = sa.sorting.ids_to_indices(good_units)
     max_chan_templates = templates[unit_idx, :, max_chan_idx[good_unit_mask]]
 
+    # TODO dec 15 2026
+    # use template latency on channels to check if the spikes have linear axonal
+    # propagation along the shank
+    # also consider to put a min peak-to-trough-duration threshold
+
     # filter non somatic units by waveform analysis
     soma_mask = filter_non_somatics(
         good_units,
