@@ -42,20 +42,14 @@ class VisualStim(Behaviour):
          - `outcomes_arr[i]` := the trial‐outcome (one and only one TrialType)
            at i
         """
-        # concat data and sort by time
-        df = pd.concat(
-            data,
-            names=["stim_type", "timestamp"],
-        ).reset_index("stim_type").sort_index()
-
-        N = len(df)
+        N = len(data)
         stim_type_arr = np.zeros(N, dtype=np.int64)
         events_arr = np.zeros(N, dtype=np.uint64)
 
         ''' >>> stamp events >>> '''
         # pre and post stim dark
         in_dark = np.array(
-            [StimulusType.from_str(stat).in_dark for stat in df.stim_type]
+            [StimulusType.from_str(stat).in_dark for stat in data.stim_type]
         )
 
         # treat darks as trials too
@@ -86,18 +80,19 @@ class VisualStim(Behaviour):
 
         # check screen status
         is_uniform = np.array(
-            [ScreenStatus.from_str(stat).uniform for stat in df.status]
+            [ScreenStatus.from_str(stat).uniform for stat in data.status]
         )
-        is_gray = (df.status == "grey").values & ~in_dark
-        is_black = (df.status == "black").values & ~in_dark
+        is_gray = (data.status == "grey").values & ~in_dark
+        is_black = (data.status == "black").values & ~in_dark
         is_static = np.array(
-            [ScreenStatus.from_str(stat).static for stat in df.status]
+            [ScreenStatus.from_str(stat).static for stat in data.status]
         )
         is_drifting = np.array(
-            [ScreenStatus.from_str(stat).drifting for stat in df.status]
+            [ScreenStatus.from_str(stat).drifting for stat in data.status]
         )
         is_movie = np.array(
-            [ScreenStatus.from_str(stat) == ScreenStatus.MOVIE for stat in df.status]
+            [ScreenStatus.from_str(stat) == ScreenStatus.MOVIE
+             for stat in data.status]
         )
 
         for (state, on_flag, off_flag) in (
@@ -116,16 +111,16 @@ class VisualStim(Behaviour):
 
         # stamp trial ends
         end_bool = np.zeros(N, dtype=bool)
-        gaps = np.where(df.index.diff() > 1)[0] - 1
+        gaps = np.where(data.index.diff() > 1)[0] - 1
         # add last end
-        gaps = np.append(gaps, df.index.get_indexer([df.index[-1]]))
+        gaps = np.append(gaps, data.index.get_indexer([data.index[-1]]))
         end_bool[gaps] = True
         # end of stims, not in dark
         stim_end = end_bool & ~in_dark
 
-        assert np.all(df.iloc[stim_end, :].status == "end")
+        assert np.all(data.iloc[stim_end, :].status == "end")
         # check number of trials
-        assert df.iloc[stim_end, :].shape[0] == df.trial_id.nunique()
+        assert data.iloc[stim_end, :].shape[0] == data.trial_id.nunique()
         np.bitwise_or.at(events_arr, gaps, np.uint64(Events.trial_end))
 
         # add first start
@@ -140,7 +135,7 @@ class VisualStim(Behaviour):
         trial_start = start_bool & ~in_dark
 
         # check number of trials
-        assert df.iloc[trial_start, :].shape[0] == df.trial_id.nunique()
+        assert data.iloc[trial_start, :].shape[0] == data.trial_id.nunique()
         np.bitwise_or.at(
             events_arr,
             np.where(trial_start)[0],
@@ -149,21 +144,21 @@ class VisualStim(Behaviour):
         ''' <<< stamp events <<< '''
 
         ''' >>> stamp stim params >>> '''
-        groups = df.groupby("stim_type")
+        groups = data.groupby("stim_type")
         for stim_type, group in groups:
             # do not stamp end row to avoid confusion
             dropped = group.query("status != 'end'")
             # get labels
             labels = stim_labels(dropped, StimulusType.from_str(stim_type))
             # get index
-            group_idx = df.index.get_indexer(dropped.index)
+            group_idx = data.index.get_indexer(dropped.index)
             # stamp
             stim_type_arr[group_idx] = labels
         ''' <<< stamp stim params <<< '''
 
         # return typed arrays
         return LabeledEvents(
-            timestamps = df.index.values,
+            timestamps = data.index.values,
             stim_type = stim_type_arr,
             events = events_arr,
         )
