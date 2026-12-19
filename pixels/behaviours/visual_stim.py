@@ -120,7 +120,10 @@ class VisualStim(Behaviour):
 
         assert np.all(data.iloc[stim_end, :].status == "end")
         # check number of trials
-        assert data.iloc[stim_end, :].shape[0] == data.trial_id.nunique()
+        assert (
+            data.iloc[stim_end, :].shape[0]
+            == data[~in_dark].trial_id.nunique()
+        )
         np.bitwise_or.at(events_arr, gaps, np.uint64(Events.trial_end))
 
         # add first start
@@ -135,7 +138,10 @@ class VisualStim(Behaviour):
         trial_start = start_bool & ~in_dark
 
         # check number of trials
-        assert data.iloc[trial_start, :].shape[0] == data.trial_id.nunique()
+        assert (
+            data.iloc[trial_start, :].shape[0]
+            == data[~in_dark].trial_id.nunique()
+        )
         np.bitwise_or.at(
             events_arr,
             np.where(trial_start)[0],
