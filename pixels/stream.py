@@ -62,15 +62,28 @@ class Stream:
         # get synched pixels stream with vr and action labels
         synched_vis, action_labels = self.get_synched_vis()
 
+        if "VR" in type(self.session).__name__:
+            return self._map_vr_trials(
+                synched_vis, action_labels, label, event, end_event,
+            )
+
+        elif "VisualStim" in type(self.session).__name__:
+            return self._map_vis_stim_trials(
+                synched_vis, action_labels, label, event, end_event,
+            )
+
+
+    def _map_vr_trials(self, synched, action_labels, label, event, end_event):
         # get action and event label file
-        outcomes = action_labels["outcome"]
         events = action_labels["events"]
         # get timestamps index of behaviour in self.SAMPLE_RATE hz, to
         # convert it to ms, do timestamps*1000/self.SAMPLE_RATE
         timestamps = action_labels["timestamps"]
 
+        trial_labels = action_labels["outcome"]
+
         # select frames of wanted trial type
-        trials = np.flatnonzero(outcomes & label.value)
+        trials = np.flatnonzero(trial_labels & label.value)
         # map starts by event
         starts = np.flatnonzero(events & event.value)
 
@@ -800,7 +813,7 @@ class Stream:
     def _sync_vis(self, vis_session):
         # get synchronised vr path
         synched_vis_path = vis_session.cache_dir / "synched/" /\
-                    f"{vis_session.name}_vis_synched.h5"
+                    f"{vis_session.name}_vis_synced.h5"
 
         try:
             synched_vis = file_utils.read_hdf5(synched_vis_path)
