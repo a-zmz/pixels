@@ -79,7 +79,7 @@ class Stream:
         # get timestamps index of behaviour in self.SAMPLE_RATE hz, to
         # convert it to ms, do timestamps*1000/self.SAMPLE_RATE
         timestamps = action_labels["timestamps"]
-
+        # get trial labels
         trial_labels = action_labels["outcome"]
 
         # select frames of wanted trial type
@@ -127,6 +127,44 @@ class Stream:
 
         # use original trial ids as trial index
         trial_ids = pd.Index(common_ids, dtype=np.int16)
+
+        return trials, events, selected_starts, start_t, end_t, trial_ids
+
+
+    def _map_vis_stim_trials(
+        self, synched, action_labels, label, event, end_event
+    ):
+        # get action and event label file
+        events = action_labels["events"]
+        # get timestamps index of behaviour in self.SAMPLE_RATE hz, to
+        # convert it to ms, do timestamps*1000/self.SAMPLE_RATE
+        timestamps = action_labels["timestamps"]
+        # get trial labels
+        trial_labels = action_labels["stim_type"]
+
+        # select frames of wanted trial type
+        trials = np.where(trial_labels == label.value)[0]
+
+        # map starts by event
+        starts = np.flatnonzero(events & event.value)
+        # only take starts and ends from selected trials
+        selected_starts = trials[np.isin(trials, starts)]
+
+        # use trial ids as trial index
+        trial_ids = pd.Index(
+            synched.iloc[selected_starts].trial_id
+        )
+        # get timestamps
+        start_t = timestamps[selected_starts]
+
+        if end_event:
+            # map starts by end event
+            ends = np.flatnonzero(events & end_event.value)
+            selected_ends = trials[np.isin(trials, ends)]
+            # get timestamps
+            end_t = timestamps[selected_ends]
+        else:
+            end_t = None
 
         return trials, events, selected_starts, start_t, end_t, trial_ids
 
