@@ -124,7 +124,10 @@ class VisualStim(Behaviour):
             data.iloc[stim_end, :].shape[0]
             == data[~in_dark].trial_id.nunique()
         )
-        np.bitwise_or.at(events_arr, gaps, np.uint64(Events.trial_end))
+        # stim ends at last frame, right before the end row
+        ends = gaps.copy()
+        ends[1:-1] = data.index.get_indexer(data.iloc[stim_end, :].index) - 1
+        np.bitwise_or.at(events_arr, ends, np.uint64(Events.trial_end))
 
         # add first start
         starts = np.insert(gaps[:-1]+1, 0, 0)
