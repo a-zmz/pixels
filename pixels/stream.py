@@ -1516,7 +1516,7 @@ class Stream:
             event = Events.trial_start
             end_event = Events.trial_end
 
-        elif"dark" in label.name:
+        elif "dark" in label.name:
             event = Events.dark_on
             end_event = Events.dark_off
 
