@@ -152,12 +152,10 @@ class VisualStim(Behaviour):
         ''' >>> stamp stim params >>> '''
         groups = data.groupby("stim_type")
         for stim_type, group in groups:
-            # do not stamp end row to avoid confusion
-            dropped = group.query("status != 'end'")
             # get labels
-            labels = stim_labels(dropped, StimulusType.from_str(stim_type))
+            labels = get_stim_labels(group, StimulusType.from_str(stim_type))
             # get index
-            group_idx = data.index.get_indexer(dropped.index)
+            group_idx = data.index.get_indexer(group.index)
             # stamp
             stim_type_arr[group_idx] = labels
         ''' <<< stamp stim params <<< '''
