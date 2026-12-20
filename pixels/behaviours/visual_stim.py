@@ -14,7 +14,7 @@ from pixels.behaviours import Behaviour
 from pixels.configs import *
 
 from visual_stim.base import (Stim, ScreenStatus, StimulusType, Events,
-                            stim_labels)
+                            get_stim_labels)
 
 class LabeledEvents(NamedTuple):
     """Return type: timestamps + int fields for stim_type, outcome & events."""
