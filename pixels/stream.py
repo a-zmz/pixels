@@ -237,6 +237,8 @@ class Stream:
         # convolution
         scan_pad = self.SAMPLE_RATE * DURATION
         scan_starts = start_t - scan_pad
+        # make sure scan starts at 0 if there is 0
+        scan_starts[scan_starts < 0] = 0
         scan_ends = end_t + scan_pad + 1
         scan_durations = scan_ends - scan_starts
 
@@ -295,8 +297,12 @@ class Stream:
             )
 
             # remove 1s padding from the start and end
-            rates = rates.iloc[scan_pad: -scan_pad]
-            spiked = spiked.iloc[scan_pad: -scan_pad]
+            if 0 in scan_starts:
+                rates = rates.iloc[:-scan_pad]
+                spiked = spiked.iloc[:-scan_pad]
+            else:
+                rates = rates.iloc[scan_pad: -scan_pad]
+                spiked = spiked.iloc[scan_pad: -scan_pad]
 
             # reset index to zero at the beginning of the trial
             rates.reset_index(inplace=True, drop=True)
