@@ -675,13 +675,18 @@ class Stream:
             )
 
     def _cut_trials_between_bounds(self, units, label, event, sigma, end_event):
-        # make sure to use condition to get full trial data
-        label_name = label.name.split("_")[-1]
+        if "VR" in type(self.session).__name__:
+            # make sure to use condition to get full trial data
+            label_name = label.name.split("_")[-1]
+            label = getattr(label, label_name)
+
+        elif "VisualStim" in type(self.session).__name__:
+            label = label
 
         # get aligned trials
         trials = self.align_full_trials(
             units=self.session.select_units(name="all"),
-            label=getattr(label, label_name),
+            label=label,
             event=event.trial_start,
             sigma=sigma,
             end_event=event.trial_end, # NOTE: ALWAYS the last arg
