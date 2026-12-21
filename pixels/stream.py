@@ -143,8 +143,9 @@ class Stream:
         trial_labels = action_labels["stim_type"]
 
         # select frames of wanted trial type
-        if "|" in label.name:
-            trials = np.where(trial_labels == label.value)[0]
+        if "VisualStim" in type(self.session).__name__:
+            from visual_stim.base import match
+            trials = np.flatnonzero(match(trial_labels, label))
         else:
             trials = np.flatnonzero(trial_labels & label.value)
 
