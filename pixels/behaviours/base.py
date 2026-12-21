@@ -1991,19 +1991,20 @@ class Behaviour(ABC):
             )
 
             if units.name == "all" and event.name == "trial_start"\
-                and end_event.name == "trial_end":
+                and end_event.name == "trial_end"\
+                and "VR" in type(self).__name__:
                 stream.get_spike_chance(
                     units=units,
                     label=label,
-                    event=event,
                     sigma=sigma,
-                    end_event=end_event,
                 )
 
         return output
 
         if data == "motion_tracking" and not dlc_project:
-            raise PixelsError("When aligning to 'motion_tracking', dlc_project is needed.")
+            raise PixelsError(
+                "When aligning to 'motion_tracking', dlc_project is needed."
+            )
 
         action_labels = self.get_action_labels()
 
