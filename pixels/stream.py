@@ -775,14 +775,8 @@ class Stream:
         )
         masked_spiked = trials["spiked"].loc[:, spike_mask]
         masked_fr = trials["fr"].loc[:, spike_mask]
-        # mask trials by target trial ids
-        pos_trial_mask = (
-            trials["positions"]
-            .columns.get_level_values("trial").isin(trial_ids)
-        )
-        masked_pos = trials["positions"].loc[:, pos_trial_mask]
 
-        del (trials, trial_start_t, start_t, end_t, target_trial_start_t,
+        del (trial_start_t, start_t, end_t, target_trial_start_t,
              event_on_t, event_off_t)
         gc.collect()
 
@@ -800,12 +794,20 @@ class Stream:
             level=["unit", "trial"],
             ascending=[True, True],
         )
-        output["positions"] = xut.cut_between_bounds(
-            df=masked_pos,
-            bounds=bounds,
-            level=["start", "trial"],
-            ascending=[True, True],
-        )
+
+        if "positions" in trials.keys():
+            # mask trials by target trial ids
+            pos_trial_mask = (
+                trials["positions"]
+                .columns.get_level_values("trial").isin(trial_ids)
+            )
+            masked_pos = trials["positions"].loc[:, pos_trial_mask]
+            output["positions"] = xut.cut_between_bounds(
+                df=masked_pos,
+                bounds=bounds,
+                level=["start", "trial"],
+                ascending=[True, True],
+            )
 
         return output
 
