@@ -2474,16 +2474,36 @@ def _interpolate_to_grid(data, grid_size, method="at_idx"):
 
 
 def cut_between_bounds(df, bounds, level, ascending):
+    trial_ids = bounds.index.unique()
+    trial_counts = bounds.index.value_counts()
     trial_groups = df.T.groupby("trial")
-    dfs = []
-    for (trial, group) in trial_groups:
-        trials = group.T.dropna(how="all", axis=0)
-        mask = (
-            (trials.index >= bounds.on.loc[trial])
-            & (trials.index <= bounds.off.loc[trial]))
-        masked = trials.loc[mask, :].dropna(how="all", axis=1)
-        masked.reset_index(inplace=True, drop=True)
-        dfs.append(masked)
+
+    if bounds.shape[0] != trial_ids.size:
+        dfs = {}
+        for (trial, group) in trial_groups:
+            trials = group.T.dropna(how="all", axis=0)
+            counts = [f"{trial}_{c}" for c in np.arange(trial_counts[trial])]
+            trial_bounds = bounds[bounds.index == trial].copy()
+            trial_bounds.index = counts
+
+            for c in counts:
+                mask = (
+                    (trials.index >= trial_bounds.on.loc[c])
+                    & (trials.index <= trial_bounds.off.loc[c]))
+                masked = trials.loc[mask, :].dropna(how="all", axis=1)
+                masked.reset_index(inplace=True, drop=True)
+                dfs[c] = masked
+
+    else:
+        dfs = []
+        for (trial, group) in trial_groups:
+            trials = group.T.dropna(how="all", axis=0)
+            mask = (
+                (trials.index >= bounds.on.loc[trial])
+                & (trials.index <= bounds.off.loc[trial]))
+            masked = trials.loc[mask, :].dropna(how="all", axis=1)
+            masked.reset_index(inplace=True, drop=True)
+            dfs.append(masked)
 
     output = pd.concat(dfs, axis=1).sort_index(
         axis=1,
