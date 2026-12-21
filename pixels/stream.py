@@ -143,7 +143,10 @@ class Stream:
         trial_labels = action_labels["stim_type"]
 
         # select frames of wanted trial type
-        trials = np.where(trial_labels == label.value)[0]
+        if "|" in label.name:
+            trials = np.where(trial_labels == label.value)[0]
+        else:
+            trials = np.flatnonzero(trial_labels & label.value)
 
         # map starts by event
         starts = np.flatnonzero(events & event.value)
