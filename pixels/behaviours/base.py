@@ -2804,7 +2804,7 @@ class Behaviour(ABC):
         return chance_psd
 
 
-    def get_spike_chance(self, label, event, sigma, end_event):
+    def get_spike_chance(self, label, sigma):
         """
         Get trials aligned to an event. This finds all instances of label in the action
         labels - these are the start times of the trials. Then this finds the first
@@ -2842,9 +2842,7 @@ class Behaviour(ABC):
             output[stream_id] = stream.get_spike_chance(
                 units=units,
                 label=label,
-                event=event,
                 sigma=sigma,
-                end_event=end_event,
             )
 
         return output
