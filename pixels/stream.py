@@ -796,6 +796,29 @@ class Stream:
             ascending=[True, True],
         )
 
+        if "VisualStim" in type(self.session).__name__ and\
+            (not output["fr"].columns.names[0]):
+            from visual_stim.base import (EXP_DESIGN, StimulusType, Direction,
+                                          members)
+            if "RETINOTOPY" in label.name:
+                # put direction values in level
+                directions = [
+                    d.deg for d in
+                    members(EXP_DESIGN[StimulusType.RETINOTOPY].get(Direction))
+                ]
+                dir_map = dict(
+                    zip(output["fr"].columns.get_level_values(0).unique(), directions)
+                )
+
+                fr = output["fr"].rename(columns=dir_map, level=0)
+                fr.columns = fr.columns.set_names('direction', level=0)
+                output["fr"] = fr
+                spiked = output["spiked"].rename(columns=dir_map, level=0)
+                spiked.columns = fr.columns.set_names('direction', level=0)
+                output["spiked"] = spiked
+                del fr, spiked
+                gc.collect()
+
         if "positions" in trials.keys():
             # mask trials by target trial ids
             pos_trial_mask = (
