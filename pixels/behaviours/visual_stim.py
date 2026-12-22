@@ -156,7 +156,13 @@ class VisualStim(Behaviour):
         groups = data.groupby("stim_type")
         for stim_type, group in groups:
             # do not stamp end row to avoid confusion in retinotopy
-            dropped = group.query("status != 'end'")
+            if "movie" in stim_type:
+                # movie trials have two rows of end in status, we drop the last
+                # one
+                dropped = group.query("event != 'E'")
+            else:
+                dropped = group.query("status != 'end'")
+
             # get labels
             labels = get_stim_labels(dropped, StimulusType.from_str(stim_type))
             # get index
