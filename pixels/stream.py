@@ -134,6 +134,8 @@ class Stream:
     def _map_vis_stim_trials(
         self, synched, action_labels, label, event, end_event
     ):
+        from visual_stim.base import match
+
         # get action and event label file
         events = action_labels["events"]
         # get timestamps index of behaviour in self.SAMPLE_RATE hz, to
@@ -143,11 +145,7 @@ class Stream:
         trial_labels = action_labels["stim_type"]
 
         # select frames of wanted trial type
-        if "VisualStim" in type(self.session).__name__:
-            from visual_stim.base import match
-            trials = np.flatnonzero(match(trial_labels, label))
-        else:
-            trials = np.flatnonzero(trial_labels & label.value)
+        trials = np.flatnonzero(match(trial_labels, label))
 
         # map starts by event
         starts = np.flatnonzero(events & event.value)
@@ -162,8 +160,8 @@ class Stream:
         start_t = timestamps[selected_starts]
 
         if end_event:
-            # map starts by end event
-            ends = np.flatnonzero(events & end_event.value)
+            # map end event
+            ends = np.flatnonzero(match(events, end_event))
             selected_ends = trials[np.isin(trials, ends)]
             # get timestamps
             end_t = timestamps[selected_ends]
