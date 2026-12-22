@@ -161,7 +161,7 @@ class Stream:
 
         if end_event:
             # map end event
-            ends = np.flatnonzero(match(events, end_event))
+            ends = np.flatnonzero(events & end_event)
             selected_ends = trials[np.isin(trials, ends)]
             # get timestamps
             end_t = timestamps[selected_ends]
