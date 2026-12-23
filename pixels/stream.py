@@ -102,13 +102,13 @@ class Stream:
 
         # make sure trials have both starts and ends, some trials ended before
         # the end_event, and some dark trials are not in dark at start event 
-        start_ids = synched_vis.iloc[selected_starts].trial_count
+        start_ids = synched.iloc[selected_starts].trial_count
 
         if end_event:
             # map starts by end event
             ends = np.flatnonzero(events & end_event.value)
             selected_ends = trials[np.isin(trials, ends)]
-            end_ids = synched_vis.iloc[selected_ends].trial_count
+            end_ids = synched.iloc[selected_ends].trial_count
             # get unique trial ids if there is an end event 
             common_ids = np.intersect1d(start_ids, end_ids)
             if len(start_ids) != len(end_ids):
