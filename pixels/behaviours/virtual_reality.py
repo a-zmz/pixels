@@ -558,12 +558,6 @@ class VR(Behaviour):
 
         # double check the last index is the first time reaching that point
         idx_discontinued = (np.diff(early_idx) > 1)
-        #if np.any(idx_discontinued):
-        #    print("discontinued")
-        #    assert 0
-        #    last_disc = np.where(idx_discontinued)[0][-1]
-        #    return group.iloc[last_disc:].index.min()
-        #else:
         return group.index.min()
 
 
