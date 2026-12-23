@@ -81,13 +81,14 @@ class Events(IntFlag):
     trial_start = auto() # 1
     gray_on = auto() # 2
     gray_off = auto() # 4
-    light_on = auto() # 8
-    light_off = auto() # 16
-    dark_on = auto() # 32
-    dark_off = auto() # 64
-    punish_on = auto() # 128
-    punish_off = auto() # 256
-    trial_end = auto() # 512
+    tunnel_on = auto() # 8
+    light_on = auto() # 16
+    light_off = auto() # 32
+    dark_on = auto() # 64
+    dark_off = auto() # 128
+    punish_on = auto() # 256
+    punish_off = auto() # 512
+    trial_end = auto() # 1024
 
     # positional events
     pre_dark_end = auto()# 50 cm
@@ -321,10 +322,8 @@ class VR(Behaviour):
         gray_on_t = masks[Events.gray_on]
 
         # >>>> trial starts >>>>
-        masks[Events.trial_start] = gray_on_t
-        assert 0
-        # TODO dec 17 2026
         # trial starts when gray on
+        masks[Events.trial_start] = gray_on_t
         # <<<< trial starts <<<<
 
         # >>>> trial ends >>>>
@@ -399,38 +398,15 @@ class VR(Behaviour):
                 return None
             return group_df.index[mask].min()
 
-        # TODO dec 17 2026
-        # consider to change trial_start to gray_on so that in align_trials when
-        # aligning full trials we could simply use trial_start as trial start
-        # events
-
-        # hence we need to double check if light on and trial start are
-        # equivalent, do:
-        """
-        world = self._get_world_masks(data)
-        light = self._get_condition_masks(data).light_trials
-
-        tunnel_start = data[world.in_tunnel].groupby("trial_count").apply(self._first_index)
-        light_start = data[world.in_light].groupby("trial_count").apply(self._first_index)
-
-        comp = pd.concat([tunnel_start, light_start], axis=1, keys=["tunnel", "light"])
-        comp = comp.loc[comp.index.isin(data.loc[light, "trial_count"].unique())]
-
-        print((comp["tunnel"] == comp["light"]).value_counts(dropna=False))
-
-        # any non-light worlds inside the tunnel mask during light trials?
-        print(data.loc[world.in_tunnel & light, "world_index"].unique())
-
-        """
-        assert 0
-
         # >>> distance travelled before dark onset per trial >>>
         # NOTE: this applies to light trials too to keep data symetrical
         # AL remove pre_dark_len + 10cm in all his data
         in_tunnel_trials = df[in_tunnel].groupby("trial_count")
-        # get start of each trial
-        trial_starts = in_tunnel_trials.apply(self._first_index)
-        masks[Events.trial_start] = trial_starts
+        # >>>> tunnel on >>>>
+        # get start of tunnel for each trial
+        tunnel_ons = in_tunnel_trials.apply(self._first_index)
+        masks[Events.tunnel_on] = tunnel_ons
+        # <<<< tunnel on <<<<
 
         # NOTE: dark trials should in theory have EQUAL index pre_dark_end_t
         # and dark_on, BUT! after interpolation, some dark trials have their
