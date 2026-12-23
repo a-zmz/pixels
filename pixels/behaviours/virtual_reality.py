@@ -455,12 +455,10 @@ class VR(Behaviour):
         )
         masks[Events.landmark0_on] = landmark0_on
 
-        # TODO dec 9 2026 double check if this is the last sample at landmark 0,
-        # if not change it to that to be consistent with others
         # last frame of black wall
         landmark0_off = early_trials.apply(
             lambda df: _first_post_mark(df, black_off)
-        )
+        ) - 1
         masks[Events.landmark0_off] = landmark0_off
         # <<< landmark 0 black wall <<<
 
