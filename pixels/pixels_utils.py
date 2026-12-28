@@ -2252,8 +2252,8 @@ def save_chance_positional_data(
         # save pos binned
         bin_pos = (fr.index - 1) // pos_bin + 1
         bin_fr = fr.groupby(bin_pos).mean()
-        bin_fc = fc.groupby(bin_pos).mean()
-        bin_occu = occupancy.groupby(bin_pos).mean()
+        bin_fc = fc.groupby(bin_pos).sum()
+        bin_occu = occupancy.groupby(bin_pos).sum()
 
         return {"pos_fc": bin_fc, "pos_fr": bin_fr, "occupancy": bin_occu}
 
