@@ -217,8 +217,8 @@ class Stream:
         df = pd.concat(ls, axis=1)
 
         # map actual starting locations
-        if not "trial_start" in event.name:
-            all_start_idx = np.flatnonzero(events & event.trial_start.value)
+        if "tunnel_on" not in event.name:
+            all_start_idx = np.flatnonzero(events & event.tunnel_on.value)
             trial_start_idx = trials[np.isin(trials, all_start_idx)]
             # make sure to only get the included trials' starting positions,
             # i.e., the one with start and end event, not all trials in the
@@ -1544,7 +1544,7 @@ class Stream:
     ):
         from pixels.behaviours.virtual_reality import Events
         if "light" in label.name:
-            event = Events.trial_start
+            event = Events.tunnel_on
             end_event = Events.trial_end
 
         elif "dark" in label.name:
@@ -1617,7 +1617,8 @@ class Stream:
             ref_start_event = event.dark_on
             ref_end_event = event.dark_off
         elif "light" in label.name:
-            ref_start_event = event.trial_start
+            assert 0
+            ref_start_event = event.tunnel_on
             ref_end_event = event.trial_end
         else:
             raise PixelsError(f"\n > {label.name} not found.")
