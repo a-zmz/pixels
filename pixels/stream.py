@@ -485,9 +485,6 @@ class Stream:
                     label, event, units=units, sigma=sigma,
                 )
 
-        # TODO dec 4 2025:
-        # Align all available events, and save it all, so we
-        # only need to index into it
         return None
 
 
@@ -1526,8 +1523,6 @@ class Stream:
             psds,
             names=["start","frequency"],
         )
-        # TODO aug 14 2026 check if we still need to dropna here cuz we
-        # fixed it in decorator already
         # NOTE: all trials will appear in all starts, but their values will be
         # all nan in other starts, so remember to dropna(axis=1)!
 
@@ -1686,7 +1681,6 @@ class Stream:
         return binned_chance
 
 
-    # TODO nov 25 2025: (cache_format="zarr") cuz it's big?
     @cacheable(cache_format="zarr")
     def get_chance_positional_psd(self, units, label, event, sigma, end_event):
         from vision_in_darkness.constants import SPATIAL_SAMPLE_RATE
