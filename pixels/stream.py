@@ -1823,48 +1823,42 @@ class Stream:
                 "chance_responsives": chance_responsives}
 
 
-    @cacheable
-    def get_chance_positional_data(
-        self, units, label, event, sigma, end_event, pos_bin=None,
+    @cacheable(
+        cache_format="zarr",
+        cache_dir=lambda self: [self.cache1, self.cache2],
+    )
+    def get_positional_chance(self, units, label, sigma, pos_bin,
+        # reserved kwargs injected by decorator when cache_format='zarr'
+        _zarr_out: Path | str | None = None,
     ):
-        # NOTE: we only use completed trials for this analysis
-        label_name = label.name.split("_")[-1]
-
+        from pixels.behaviours.virtual_reality import Events
+        # make sure the ref start and end match with what we have in chance data
         if "dark" in label.name:
-            ref_start_event = event.dark_on
-            ref_end_event = event.dark_off
+            start_event = Events.dark_on
+            end_event = Events.dark_off
         elif "light" in label.name:
-            ref_start_event = event.trial_start
-            ref_end_event = event.trial_end
+            start_event = Events.tunnel_on
+            end_event = Events.trial_end
         else:
             raise PixelsError(f"\n > {label.name} not found.")
 
         # get timestamps and trial ids of all trials of current label
-        _, _, _, trial_start_t, _, all_trial_ids = self._map_trials(
-            label,
-            ref_start_event,
-            ref_end_event,
-        )
-
-        # get trial ids of target events
         _, _, _, start_t, end_t, trial_ids = self._map_trials(
             label,
-            event,
+            start_event,
             end_event,
         )
+
+        # get trial start and end time in reference of each trial
+        event_on_t = np.zeros(start_t.size, dtype=int)
+        event_off_t = end_t - start_t
 
         # get chance data
         chance_data = self.get_spike_chance(
             units=self.session.select_units(name="all"),
-            label=getattr(label, label_name),
+            label=getattr(label, label.name.split("_")[0]),
             sigma=sigma,
         )
-
-        # get trial start and end timestamps
-        target_trial_start_t = trial_start_t[all_trial_ids.isin(trial_ids)]
-        # get trial start and end time in reference of each trial
-        event_on_t = start_t - target_trial_start_t
-        event_off_t = end_t - target_trial_start_t
 
         pos_data = xut.save_chance_positional_data(
             chance_data,
@@ -1878,6 +1872,72 @@ class Stream:
         gc.collect()
 
         return pos_data
+
+
+    def get_chance_positional_data(
+        self, units, label, event, sigma, end_event, pos_bin=None,
+    ):
+        # get positional chance data
+        chance_data = self.get_positional_chance(
+            units=self.session.select_units(name="all"),
+            label=getattr(label, label.name.split("_")[0]),
+            sigma=sigma,
+            pos_bin=pos_bin,
+        )
+
+        dfs = chance_data.copy()
+
+        if "dark" in label.name:
+            ref_start_event = event.dark_on
+            ref_end_event = event.dark_off
+        elif "light" in label.name:
+            ref_start_event = event.tunnel_on
+            ref_end_event = event.trial_end
+        else:
+            raise PixelsError(f"\n > {label.name} not found.")
+
+        if not (event == ref_start_event and end_event == ref_end_event):
+            # get synched pixels stream with vr and action labels
+            synched, _ = self.get_synched_vis()
+
+            # get trial ids of target events
+            _, _, _, start_t, end_t, trial_ids = self._map_trials(
+                label,
+                event,
+                end_event,
+            )
+
+            # get position bin of events
+            start_pos = (
+                (np.floor(synched.loc[start_t, "position_in_tunnel"].values)
+                - 1).astype(int)
+                // pos_bin
+                + 1
+            )
+            end_pos = (
+                (np.floor(synched.loc[end_t, "position_in_tunnel"].values)
+                - 1).astype(int)
+                // pos_bin
+                + 1
+            )
+            
+            del synched
+            gc.collect()
+
+            from vision_in_darkness.constants import TUNNEL_RESET
+            max_pos = TUNNEL_RESET // pos_bin
+            end_pos[end_pos > max_pos] = max_pos
+
+            for _, df in dfs.items():
+                for t, trial in enumerate(trial_ids):
+                    # set values outside start and end event to np.nan
+                    in_trial = (df.columns.get_level_values("trial") == trial)
+                    start_idx = start_pos[t] - 1
+                    df.loc[:start_idx, in_trial] = np.nan
+                    if not end_pos[t] == df.index.max():
+                        df.loc[end_pos[t]+1:, in_trial] = np.nan
+
+        return dfs
 
     
     @cacheable(cache_format="zarr")
