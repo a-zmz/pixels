@@ -1891,6 +1891,18 @@ class Stream:
         else:
             raise PixelsError(f"\n > {label.name} not found.")
 
+        if not "all" in units.name:
+            # keep selected units
+            unit_mask = (
+                dfs["pos_fc"].columns.get_level_values("unit")
+                .isin([str(u) for u in units.flat()])
+            )
+            pos_fc = dfs["pos_fc"].loc[:, unit_mask]
+            pos_fr = dfs["pos_fr"].loc[:, unit_mask]
+            dfs["pos_fc"] = pos_fc
+            dfs["pos_fr"] = pos_fr
+
+        # select positions between intended events 
         if not (event == ref_start_event and end_event == ref_end_event):
             # get synched pixels stream with vr and action labels
             synched, _ = self.get_synched_vis()
