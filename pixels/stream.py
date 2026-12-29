@@ -1890,10 +1890,12 @@ class Stream:
 
         if not "all" in units.name:
             # keep selected units
-            unit_mask = (
-                dfs["pos_fc"].columns.get_level_values("unit")
-                .isin([str(u) for u in units.flat()])
+            unit_index = dfs["pos_fc"].columns.get_level_values("unit")
+            # make sure to use dtype of unit level to create mask
+            unit_mask = unit_index.isin(
+                pd.array(units.flat(), dtype=unit_index.dtype)
             )
+
             pos_fc = dfs["pos_fc"].loc[:, unit_mask]
             pos_fr = dfs["pos_fr"].loc[:, unit_mask]
             dfs["pos_fc"] = pos_fc
