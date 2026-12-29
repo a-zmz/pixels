@@ -1878,16 +1878,15 @@ class Stream:
             sigma=sigma,
         )
 
-        dfs = chance_data.copy()
-
-        if "dark" in label.name:
-            ref_start_event = event.dark_on
-            ref_end_event = event.dark_off
-        elif "light" in label.name:
-            ref_start_event = event.tunnel_on
-            ref_end_event = event.trial_end
+        if pos_bin:
+            # bin position if required
+            dfs = {}
+            bin_pos = (chance_data["pos_fr"].index - 1) // pos_bin + 1
+            dfs["pos_fr"] = chance_data["pos_fr"].groupby(bin_pos).mean()
+            dfs["pos_fc"] = chance_data["pos_fc"].groupby(bin_pos).sum()
+            dfs["occupancy"] = chance_data["occupancy"].groupby(bin_pos).sum()
         else:
-            raise PixelsError(f"\n > {label.name} not found.")
+            dfs = chance_data.copy()
 
         if not "all" in units.name:
             # keep selected units
