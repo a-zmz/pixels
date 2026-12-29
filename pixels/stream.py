@@ -1901,6 +1901,15 @@ class Stream:
             dfs["pos_fc"] = pos_fc
             dfs["pos_fr"] = pos_fr
 
+        if "dark" in label.name:
+            ref_start_event = event.dark_on
+            ref_end_event = event.dark_off
+        elif "light" in label.name:
+            ref_start_event = event.tunnel_on
+            ref_end_event = event.trial_end
+        else:
+            raise PixelsError(f"\n > {label.name} not found.")
+
         # select positions between intended events 
         if not (event == ref_start_event and end_event == ref_end_event):
             # get synched pixels stream with vr and action labels
