@@ -1822,7 +1822,7 @@ class Stream:
         cache_format="zarr",
         cache_dir=lambda self: [self.cache1, self.cache2],
     )
-    def get_positional_chance(self, units, label, sigma, pos_bin,
+    def get_positional_chance(self, units, label, sigma,
         # reserved kwargs injected by decorator when cache_format='zarr'
         _zarr_out: Path | str | None = None,
     ):
@@ -1861,7 +1861,6 @@ class Stream:
             trial_ids,
             event_on_t,
             event_off_t,
-            pos_bin,
         )
         del chance_data, units, trial_ids, event_on_t, event_off_t
         gc.collect()
@@ -1877,7 +1876,6 @@ class Stream:
             units=self.session.select_units(name="all"),
             label=getattr(label, label.name.split("_")[0]),
             sigma=sigma,
-            pos_bin=pos_bin,
         )
 
         dfs = chance_data.copy()
