@@ -9,7 +9,7 @@ from pathlib import Path
 import multiprocessing as mp
 from joblib import Parallel, delayed
 
-import cv2
+#import cv2
 import numpy as np
 import matplotlib.pyplot as plt
 import pandas as pd
@@ -509,100 +509,80 @@ def freq_notch(x, fs, w0, axis=0, bw=4.0):
     return notched
 
 
-def compute_csd(lfp, method = 'delta', gauss_filter = (1.4,0), coord_electrodes
-                = np.linspace(0,1000E-6,26) * pq.m,\ diam = 800E-6 * pq.m, sigma
-                = 0.3*pq.S/pq.m, sigma_top = 0.3*pq.S/pq.m, h = 40*1E-6*pq.m,
-                mode = 'sim'):
+def compute_csd(lfp, method='delta', gauss_filter=(1.4, 0),
+                coord_electrodes=np.linspace(0, 1000E-6, 26) * pq.m,
+                diam=800E-6 * pq.m, sigma=0.3 * pq.S / pq.m,
+                sigma_top=0.3 * pq.S / pq.m, h=None, mode='sim'):
     '''
-    This function computes CSD from LFP using the delta iCSD (https://doi.org/10.1016/j.jneumeth.2005.12.005)
-    Parameters
-    ---------
-        lfp : local field potential
-        method : method by which CSD is calculated in iCSD
-        gauss_filter : smoothing parameter, given in sigma
-        coord_electrodes : depth of electrodes on probe
-        diam : diameter of laterally constant CSD assumed
-        sigma : conductivity in extracellular medium
-        sigma_top : conductivity in extracellular medium at top channel
-        h : spacing between electrodes
-        mode : indicates whether it is calculated for simulation or experimental LFP
-    Returns
-    ---------
-        csd : current source density
-    '''
+    CSD from LFP using the iCSD methods (Pettersen et al., 2006).
+    original code from https://github.com/atleer/CINPLA_Allen_V1_analysis 
 
-    # simulation LFP is given in mV, while experimental LFP is given in V
+    lfp : array (channels, time). 'sim' means mV, 'exp' means V.
+    gauss_filter : (sigma_channels, sigma_time) for the spatial Gaussian filter.
+    h : electrode spacing. Defaults to the spacing of coord_electrodes.
+    '''
     if mode == 'sim':
-        lfp = lfp*1E-3*pq.V
+        lfp = lfp * 1E-3 * pq.V
     elif mode == 'exp':
-        lfp = lfp*pq.V
+        lfp = lfp * pq.V
     else:
-        lfp = lfp*1E-3*pq.V
+        raise ValueError("mode must be 'sim' or 'exp'")
 
-    delta_input = {
-    'lfp' : lfp,
-    'coord_electrode' : coord_electrodes,
-    'diam' : diam,
-    'sigma' : sigma,
-    'sigma_top' : sigma_top,
-    'f_type' : 'gaussian',  # gaussian filter. Not used
-    'f_order' : (0, 0),     # 3-point filter
-    }
-
-    step_input = {
-    'lfp' : lfp,
-    'coord_electrode' : coord_electrodes,
-    'diam' : diam,
-    'h' : h,
-    'sigma' : sigma,
-    'sigma_top' : sigma_top,
-    'tol' : 1E-12,          # Tolerance in numerical integration
-    'f_type' : 'gaussian',
-    'f_order' : (3, 1),
-    }
-
-    spline_input = {
-    'lfp' : lfp,
-    'coord_electrode' : coord_electrodes,
-    'diam' : diam,
-    'sigma' : sigma,
-    'sigma_top' : sigma_top,
-    'num_steps' : len(coord_electrodes)*4,      # Spatial CSD upsampling to N steps
-    'tol' : 1E-12,
-    'f_type' : 'gaussian',
-    'f_order' : (20, 5),
-    }
+    coords_m = coord_electrodes.rescale(pq.m).magnitude
+    n_contacts = len(coords_m)
+    spacing = float(np.mean(np.diff(coords_m)))
+    if h is None:
+        h = spacing * pq.m
+    elif not np.isclose(h.rescale(pq.m).magnitude, spacing):
+        raise ValueError(
+            f"h ({h}) does not match electrode spacing ({spacing} m)"
+        )
 
     if method == 'delta':
-        csd_dict = dict(
-            delta_icsd = icsd.DeltaiCSD(**delta_input)
+        csd_obj = icsd.DeltaiCSD(
+            lfp=lfp,
+            coord_electrode=coord_electrodes,
+            diam=diam,
+            sigma=sigma,
+            sigma_top=sigma_top,
         )
     elif method == 'step':
-        csd_dict = dict(
-            step_icsd = icsd.StepiCSD(**step_input)
+        csd_obj = icsd.StepiCSD(
+            lfp=lfp,
+            coord_electrode=coord_electrodes,
+            diam=diam,
+            h=h,
+            sigma=sigma,
+            sigma_top=sigma_top,
+            tol=1E-12,
         )
     elif method == 'spline':
-        csd_dict = dict(
-            spline_icsd = icsd.SplineiCSD(**spline_input)
+        csd_obj = icsd.SplineiCSD(
+            lfp=lfp,
+            coord_electrode=coord_electrodes,
+            diam=diam,
+            sigma=sigma,
+            sigma_top=sigma_top,
+            num_steps=4 * n_contacts,
+            tol=1E-12,
         )
+    else:
+        raise ValueError("method must be 'delta', 'step', or 'spline'")
 
-    #TODO: Set up the input for the other methods
-    '''elif method == 'step':
-        step_icsd = icsd.StepiCSD(**step_input),
-    elif method == 'spline':
-        spline_icsd = icsd.SplineiCSD(**spline_input),
-    elif method == 'standard':
-        std_csd = icsd.StandardCSD(**std_input),'''
+    csd_raw = csd_obj.get_csd()
 
+    # Spline output has num_steps points over the electrode span, not one per
+    # electrode. Convert the channel-unit sigma to sample units.
+    sigma_ch, sigma_t = gauss_filter
+    if method == 'spline':
+        n_out = csd_raw.shape[0]
+        sigma_ch = sigma_ch * (n_out - 1) / (n_contacts - 1)
 
-    for method_, csd_obj in list(csd_dict.items()):
-        csd_raw = csd_obj.get_csd()
+    mag = np.asarray(csd_raw.magnitude)
+    csd_filtered = gaussian_filter(
+        mag,
+        sigma=(sigma_ch, sigma_t),
+        mode='nearest',
+    )
 
-    # Converting from planar to volume density
-    if method == 'delta':
-        csd_raw = csd_raw / h
-
-    # Apply spatial filtering
-    csd = gaussian_filter(csd_raw, sigma = gauss_filter)*csd_raw.units
-
-    return csd
+    return csd_filtered * csd_raw.units
