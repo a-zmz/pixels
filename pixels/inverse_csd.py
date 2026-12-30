@@ -3,6 +3,7 @@
 py-iCSD toolbox!
 Translation of the core functionality of the CSDplotter MATLAB package
 to python.
+original code in https://github.com/atleer/CINPLA_Allen_V1_analysis
 
 The methods were originally developed by Klas H. Pettersen, as described in:
 Klas H. Pettersen, Anna Devor, Istvan Ulbert, Anders M. Dale, Gaute T. Einevoll,
