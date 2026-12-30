@@ -296,8 +296,10 @@ def _detect_n_localise_peaks(rec, loc_method):
     peaks = detect_peaks(
         recording=rec,
         method="by_channel",
-        detect_threshold=5,
-        exclude_sweep_ms=0.2,
+        method_kwargs={
+            "detect_threshold":5,
+            "exclude_sweep_ms":0.2,
+        }
     )
 
     logging.info(
