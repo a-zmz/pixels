@@ -86,7 +86,7 @@ def _df_to_zarr_via_xarray(
     If df.index is MultiIndex, we reset it into coordinate variables and record
     attrs so we can reconstruct on read.
 
-    Provide either path (DirectoryStore path) or (store, group).
+    Provide either path (LocalStore path) or (store, group).
     """
     if xr is None or zarr is None:
         raise ImportError(
@@ -396,7 +396,7 @@ def _write_arrays_dicts_to_zarr(
             "zarr/numcodecs not installed. pip install zarr numcodecs"
         )
 
-    store = zarr.DirectoryStore(str(root_path))
+    store = zarr.storage.LocalStore(str(root_path))
     if overwrite and root_path.exists():
         shutil.rmtree(root_path)
     root = zarr.group(
@@ -484,7 +484,7 @@ def _read_zarr_generic(root_path: Path) -> Any:
             "zarr/numcodecs not installed. pip install zarr numcodecs"
         )
 
-    store = zarr.DirectoryStore(str(root_path))
+    store = zarr.storage.LocalStore(str(root_path))
     if not root_path.exists():
         return None
     root = zarr.open_group(store=store, mode="r")
@@ -507,7 +507,7 @@ def _read_zarr_generic(root_path: Path) -> Any:
             )
 
         out: dict[str, Any] = {}
-        for name, node in g.items():
+        for name, node in g.members():
             full = f"{prefix}/{name}" if prefix else name
             if isinstance(node, zarr.Array):
                 # Arrays inside groups are stored as "values"
@@ -515,7 +515,7 @@ def _read_zarr_generic(root_path: Path) -> Any:
                     out[prefix.split("/")[-1]] = node
                 else:
                     out[name] = node
-            elif isinstance(node, zarr.hierarchy.Group):
+            elif isinstance(node, zarr.Group):
                 # Recurse
                 res = read_from_group(full)
                 # If res is a DF and 'name' was only a container, store under
