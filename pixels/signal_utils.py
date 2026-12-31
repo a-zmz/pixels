@@ -569,8 +569,9 @@ def compute_csd(self, data):
     }
 
 
+def _compute_csd(lfp, method='delta', gauss_filter=(1.4, 0),
                 coord_electrodes=np.linspace(0, 1000E-6, 26) * pq.m,
-                diam=800E-6 * pq.m, sigma=0.3 * pq.S / pq.m,
+                diam=1600E-6 * pq.m, sigma=0.3 * pq.S / pq.m,
                 sigma_top=0.3 * pq.S / pq.m, h=None, mode='sim'):
     '''
     CSD from LFP using the iCSD methods (Pettersen et al., 2006).
