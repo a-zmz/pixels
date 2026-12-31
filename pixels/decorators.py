@@ -12,10 +12,10 @@ import pandas as pd
 from tables import HDF5ExtError
 try:
     import zarr
-    from zarr.codecs import BloscCodec as Blosc
+    from zarr.codecs import BloscCodec
 except Exception:
     zarr = None
-    Blosc = None
+    BloscCodec = None
 
 try:
     import xarray as xr
@@ -71,9 +71,9 @@ def _safe_key(s: str) -> str:
 
 
 def _make_default_compressor() -> Any:
-    if Blosc is None:
+    if BloscCodec is None:
         return None
-    return Blosc(cname="zstd", clevel=9, shuffle="shuffle")
+    return BloscCodec(cname="zstd", clevel=9, shuffle="shuffle")
 
 def _compressor_kwargs(compressor: Any) -> dict[str, Any]:
     """
