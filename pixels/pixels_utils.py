@@ -837,7 +837,7 @@ def _worker_write_repeat(i, zarr_path, sigma, sample_rate, spike_meta):
         del spiked, c_spiked, c_fr
         gc.collect()
 
-        logging.info(f"\nChance repeat {i} finished.")
+        logging.info(f"\n> Chance repeat {i} finished.")
     finally:
         for shm in spike_shms:
             shm.close()
