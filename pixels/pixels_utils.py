@@ -37,7 +37,7 @@ from pixels import ioutils
 from pixels.error import PixelsError
 from pixels.configs import *
 from pixels.constants import *
-from pixels.decorators import _df_to_zarr_via_xarray
+from pixels import decorators
 
 from common_utils import math_utils
 
@@ -811,15 +811,16 @@ def _permute_spikes_n_convolve_fr(array, sigma, sample_rate):
 
     return random_spiked, random_fr
 
-
 def _worker_write_repeat(i, zarr_path, sigma, sample_rate, spike_meta):
     # attach to shared memory
     spiked, spike_shms = ioutils.import_df_to_shm(spike_meta)
     try:
-        # child process re-opens the store to avoid pickling big arrays
-        root = zarr.open_group(
-            store=zarr.DirectoryStore(zarr_path),
-            mode="a",
+        # open existing arrays only; r+ never creates or rewrites metadata
+        chance_spiked = zarr.open_array(
+            store=zarr_path, path="chance_spiked", mode="r+"
+        )
+        chance_fr = zarr.open_array(
+            store=zarr_path, path="chance_fr", mode="r+"
         )
 
         # get permuted data
@@ -828,9 +829,10 @@ def _worker_write_repeat(i, zarr_path, sigma, sample_rate, spike_meta):
             sigma=sigma,
             sample_rate=sample_rate,
         )
+
         # write the i-th slice along last axis
-        root["chance_spiked"][..., i] = c_spiked
-        root["chance_fr"][..., i] = c_fr
+        chance_spiked[..., i] = c_spiked
+        chance_fr[..., i] = c_fr
 
         del spiked, c_spiked, c_fr
         gc.collect()
@@ -860,124 +862,134 @@ def save_spike_chance_zarr(
       - positions: optional small array (or vector), stored if provided
 
     Then fill each repeat slice in parallel processes.
-    This function is idempotent: if the target datasets exist and match shape, it skips creation.
+    This function is idempotent: if the target datasets exist and match shape,
+    it skips creation.
     """
     n_workers = 2 ** (mp.cpu_count().bit_length() - 2)
 
     zarr_path = Path(zarr_path)
     zarr_path.parent.mkdir(parents=True, exist_ok=True)
 
+    compressor = decorators._make_default_compressor()
+    comp_kwargs = decorators._compressor_kwargs(compressor)
+
     # add spiked to shared memory
     spike_meta, spike_shms = ioutils.export_df_to_shm(spiked)
 
-    base_shape = spiked.shape
-    d_shape = base_shape + (repeats,)
+    try:
+        base_shape = spiked.shape
+        d_shape = base_shape + (repeats,)
 
-    chunks = tuple(min(s, BIG_CHUNKS) for s in base_shape) + (1,)
+        chunks = tuple(min(s, BIG_CHUNKS) for s in base_shape) + (1,)
 
-    store = zarr.DirectoryStore(str(zarr_path))
-    root = zarr.group(store=store, overwrite=not zarr_path.exists())
+        store = zarr.storage.LocalStore(str(zarr_path))
+        root = zarr.group(store=store, overwrite=not zarr_path.exists())
 
-    # Metadata
-    root.attrs["kind"] = "spike_chance"
-    root.attrs["sigma"] = float(sigma)
-    root.attrs["sample_rate"] = float(sample_rate)
-    root.attrs["repeats"] = int(repeats)
-    if meta:
-        for k, v in meta.items():
-            root.attrs[k] = v
+        # Metadata
+        root.attrs["kind"] = "spike_chance"
+        root.attrs["sigma"] = float(sigma)
+        root.attrs["sample_rate"] = float(sample_rate)
+        root.attrs["repeats"] = int(repeats)
+        if meta:
+            for k, v in meta.items():
+                root.attrs[k] = decorators._json_safe(v)
 
-    logging.info(f"\n> Creating zarr dataset.")
-    # Base source so workers can read it without pickling
-    if "spiked" in root:
-        del root["spiked"]
+        logging.info("\n> Creating zarr dataset.")
 
-    if isinstance(spiked, pd.DataFrame):
-        _df_to_zarr_via_xarray(
-            df=spiked,
-            store=store,
-            group_name="spiked",
-            compressor=compressor,
-            mode="w",
-        )
-    else:
-        root.create_dataset(
-            "spiked",
-            data=spiked,
-            chunks=chunks[:-1],
-            compressor=compressor,
-        )
-    del spiked
-    gc.collect()
+        # Base source so workers can read it without pickling
+        if "spiked" in root:
+            del root["spiked"]
 
-    # Outputs
-    if "chance_spiked" in root\
-        and tuple(root["chance_spiked"].shape) != d_shape:
-        del root["chance_spiked"]
-    if "chance_fr" in root and tuple(root["chance_fr"].shape) != d_shape:
-        del root["chance_fr"]
-
-    if "chance_spiked" not in root:
-        root.create_dataset(
-            "chance_spiked",
-            shape=d_shape,
-            dtype="bool",
-            chunks=chunks,
-            compressor=compressor,
-        )
-    if "chance_fr" not in root:
-        root.create_dataset(
-            "chance_fr",
-            shape=d_shape,
-            dtype="float32",
-            chunks=chunks,
-            compressor=compressor,
-        )
-
-    # save positions
-    if positions is not None:
-        if "positions" in root:
-            del root["positions"]
-
-        if isinstance(positions, pd.DataFrame):
-            _df_to_zarr_via_xarray(
-                df=positions,
+        if isinstance(spiked, pd.DataFrame):
+            decorators._df_to_zarr_via_xarray(
+                df=spiked,
                 store=store,
-                group_name="positions",
+                group_name="spiked",
                 compressor=compressor,
                 mode="w",
             )
         else:
-            root.create_dataset(
-                "positions",
-                data=positions,
-                chunks=True,
-                compressor=compressor,
+            root.create_array(
+                "spiked",
+                data=spiked,
+                chunks=chunks[:-1],
+                overwrite=True,
+                **comp_kwargs,
+            )
+        del spiked
+        gc.collect()
+
+        # Outputs
+        if "chance_spiked" in root\
+            and tuple(root["chance_spiked"].shape) != d_shape:
+            del root["chance_spiked"]
+        if "chance_fr" in root and tuple(root["chance_fr"].shape) != d_shape:
+            del root["chance_fr"]
+
+        if "chance_spiked" not in root:
+            root.create_array(
+                "chance_spiked",
+                shape=d_shape,
+                dtype=bool,
+                chunks=chunks,
+                **comp_kwargs,
+            )
+        if "chance_fr" not in root:
+            root.create_array(
+                "chance_fr",
+                shape=d_shape,
+                dtype="float32",
+                chunks=chunks,
+                **comp_kwargs,
             )
 
-    del positions
-    gc.collect()
+        # save positions
+        if positions is not None:
+            if "positions" in root:
+                del root["positions"]
 
-    logging.info(f"\n> Starting process pool.")
+            if isinstance(positions, pd.DataFrame):
+                decorators._df_to_zarr_via_xarray(
+                    df=positions,
+                    store=store,
+                    group_name="positions",
+                    compressor=compressor,
+                    mode="w",
+                )
+            else:
+                root.create_array(
+                    "positions",
+                    data=positions,
+                    chunks="auto",
+                    overwrite=True,
+                    **comp_kwargs,
+                )
 
-    # parallel fill: each worker writes a distinct final-axis slice
-    with ProcessPoolExecutor(max_workers=n_workers) as ex:
-        futures = [
-            ex.submit(
-                _worker_write_repeat,
-                i,
-                str(zarr_path),
-                sigma,
-                sample_rate,
-                spike_meta,
-            ) for i in range(repeats)
-        ]
-        for f in as_completed(futures):
-            f.result()  # raise on error
+        del positions
+        gc.collect()
 
-    for shm in spike_shms:
-        shm.close()
-        shm.unlink()
+        logging.info("\n> Starting process pool.")
+
+        # parallel fill: each worker writes a distinct final-axis slice
+        # (chunks have size 1 on the last axis, so workers never share a chunk)
+        with ProcessPoolExecutor(max_workers=n_workers) as ex:
+            futures = [
+                ex.submit(
+                    _worker_write_repeat,
+                    i,
+                    str(zarr_path),
+                    sigma,
+                    sample_rate,
+                    spike_meta,
+                ) for i in range(repeats)
+            ]
+            for f in as_completed(futures):
+                f.result()  # raise on error
+
+    finally:
+        for shm in spike_shms:
+            shm.close()
+            shm.unlink()
 
     return None
 

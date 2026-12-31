@@ -12,7 +12,7 @@ import pandas as pd
 from tables import HDF5ExtError
 try:
     import zarr
-    from numcodecs import Blosc
+    from zarr.codecs import BloscCodec as Blosc
 except Exception:
     zarr = None
     Blosc = None
@@ -34,6 +34,17 @@ def _ensure_list(x):
     if isinstance(x, (list, tuple)):
         return list(x)
     return [x]
+
+
+def _json_safe(v: Any) -> Any:
+    """Convert numpy and path values so they can be stored in zarr attrs."""
+    if isinstance(v, np.generic):
+        return v.item()
+    if isinstance(v, np.ndarray):
+        return v.tolist()
+    if isinstance(v, Path):
+        return str(v)
+    return v
 
 
 def _resolve_cache_dirs(spec, inst):
@@ -62,7 +73,13 @@ def _safe_key(s: str) -> str:
 def _make_default_compressor() -> Any:
     if Blosc is None:
         return None
-    return Blosc(cname="zstd", clevel=9, shuffle=Blosc.SHUFFLE)
+    return Blosc(cname="zstd", clevel=9, shuffle="shuffle")
+
+def _compressor_kwargs(compressor: Any) -> dict[str, Any]:
+    """
+    Keyword arguments for array creation.
+    """
+    return {"compressor": compressor}
 
 # ---------------------------
 # xarray <-> DataFrame helpers
@@ -193,20 +210,19 @@ def _df_to_zarr_via_xarray(
     if compressor is None:
         compressor = _make_default_compressor()
 
+    comp_kwargs = _compressor_kwargs(compressor)
+
     encoding = {
         "values": {
-            "compressor": compressor,
             "chunks": (row_chunk, col_chunk),
+            **comp_kwargs,
         }
     }
 
-    # index-level arrays are 1D; chunk them safely
+    # index-level arrays are 1D
     for name in ds.data_vars:
         if name != "values":
-            size = ds[name].sizes[ds[name].dims[0]]
-            encoding[name] = {
-                "compressor": compressor,
-            }
+            encoding[name] = dict(comp_kwargs)
 
     if path is not None:
         ds.to_zarr(str(path), mode=mode, encoding=encoding)
@@ -245,7 +261,7 @@ def _df_from_zarr_via_xarray(
     if path is not None:
         ds = xr.open_zarr(
             str(path),
-            consolidated=True,
+            consolidated=None,
             chunks=None,
         )
     else:
@@ -420,11 +436,11 @@ def _write_arrays_dicts_to_zarr(
             ds_chunks = chunks
             if isinstance(chunks, int) and value.ndim == 1:
                 ds_chunks = _normalise_1d_chunks(chunks, len(value))
-            g.create_dataset(
+            g.create_array(
                 name=ds_name,
                 data=value,
-                chunks=ds_chunks,
-                compressor=compressor,
+                chunks=ds_chunks or "auto",
+                **_compressor_kwargs(compressor),
             )
 
         elif isinstance(value, pd.DataFrame):
@@ -484,9 +500,9 @@ def _read_zarr_generic(root_path: Path) -> Any:
             "zarr/numcodecs not installed. pip install zarr numcodecs"
         )
 
-    store = zarr.storage.LocalStore(str(root_path))
     if not root_path.exists():
         return None
+    store = zarr.storage.LocalStore(str(root_path))
     root = zarr.open_group(store=store, mode="r")
 
     # if top-level was written via xarray as a DataFrame
@@ -575,7 +591,7 @@ def cacheable(
     Zarr options:
       - zarr_chunks: int (rows per chunk for DataFrame; 1D arrays) or tuple/dict
         for arrays/xarray
-      - zarr_compressor: a numcodecs compressor (e.g., Blosc(...)); default
+      - zarr_compressor: a zarr compressor (e.g., Blosc(...)); default
         zstd+bitshuffle
       - zarr_dim_name: optional row-dimension name when writing DataFrame via
         xarray
