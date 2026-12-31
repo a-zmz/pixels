@@ -79,7 +79,7 @@ def _compressor_kwargs(compressor: Any) -> dict[str, Any]:
     """
     Keyword arguments for array creation.
     """
-    return {"compressor": compressor}
+    return {"compressors": compressor}
 
 # ---------------------------
 # xarray <-> DataFrame helpers
