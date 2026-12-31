@@ -509,7 +509,66 @@ def freq_notch(x, fs, w0, axis=0, bw=4.0):
     return notched
 
 
-def compute_csd(lfp, method='delta', gauss_filter=(1.4, 0),
+def compute_csd(self, data):
+    import quantities as pq
+    import neo
+
+    #prepare lfp data for use, by changing the units to SI and append
+    #quantities, #along with electrode geometry and conductivities
+    # TODO dec 30 2026 data should have shape of depth * time
+    lfp_data = neo.AnalogSignalArray(
+        data.T * 1E-6 * pq.V,
+        sampling_rate=2.*pq.kHz,
+    )
+    # TODO dec 30 2026 true start and end depth and number of items in z_data
+    # depends on each dataset
+    z_data = np.linspace(100E-6, 2300E-6, 23) * pq.m # [m]
+    diam = 1600E-6 * pq.m # [m]
+    h = 200E-6 * pq.m # [m]
+    sigma = 0.3 * pq.S / pq.m # [S/m] or [1/(ohm*m)]
+    sigma_top = 0.3 * pq.S / pq.m # [S/m] or [1/(ohm*m)]
+
+    # Input dictionaries for each method
+    delta_input = {
+        'lfp' : lfp_data,
+        'coord_electrode' : z_data,
+        'diam' : diam,          # source diameter
+        'sigma' : sigma,        # extracellular conductivity
+        'sigma_top' : sigma,    # conductivity on top of cortex
+        'f_type' : 'gaussian',  # gaussian filter
+        'f_order' : (3, 1),     # 3-point filter, sigma = 1.
+    }
+    step_input = {
+        'lfp' : lfp_data,
+        'coord_electrode' : z_data,
+        'diam' : diam,
+        'h' : h,
+        'sigma' : sigma,
+        'sigma_top' : sigma,
+        'tol' : 1E-12,          # Tolerance in numerical integration
+        'f_type' : 'gaussian',
+        'f_order' : (3, 1),
+    }
+    spline_input = {
+        'lfp' : lfp_data,
+        'coord_electrode' : z_data,
+        'diam' : diam,
+        'sigma' : sigma,
+        'sigma_top' : sigma,
+        'num_steps' : 201,      # Spatial CSD upsampling to N steps
+        'tol' : 1E-12,
+        'f_type' : 'gaussian',
+        'f_order' : (20, 5),
+    }
+    std_input = {
+        'lfp' : lfp_data,
+        'coord_electrode' : z_data,
+        'sigma' : sigma,
+        'f_type' : 'gaussian',
+        'f_order' : (3, 1),
+    }
+
+
                 coord_electrodes=np.linspace(0, 1000E-6, 26) * pq.m,
                 diam=800E-6 * pq.m, sigma=0.3 * pq.S / pq.m,
                 sigma_top=0.3 * pq.S / pq.m, h=None, mode='sim'):

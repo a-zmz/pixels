@@ -2044,3 +2044,17 @@ class Stream:
         output = xut.get_vr_velocity_data(trials, velocity)
 
         return output
+
+
+    def get_csd(self, region_kwargs, label, event):
+
+            trials = self.align_trials(
+                units=units, # NOTE: ALWAYS the first arg
+                data="lfp", # NOTE: ALWAYS the second arg
+                label=label,
+                event=event,
+                sigma=sigma,
+                end_event=end_event,
+            )
+
+        return csd

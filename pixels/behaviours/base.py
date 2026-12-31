@@ -3052,3 +3052,30 @@ class Behaviour(ABC):
 
         return output
 
+
+    def get_csd(self, region_kwargs, label, event)
+        """
+        Get cortex LFP CSD aligning to the onset of a sensory stim.
+        """
+        output = {}
+        streams = self.files["pixels"]
+        for stream_num, (stream_id, stream_files) in enumerate(streams.items()):
+            stream = Stream(
+                stream_id=stream_id,
+                stream_num=stream_num,
+                files=stream_files,
+                session=self,
+            )
+
+            region_name = list(region_kwargs[stream_id].keys())[0]
+            logging.info(
+                f"\n> Getting {region_name} CSD in <{label.name}> trials."
+            )
+
+            output[stream_id] = stream.get_csd(
+                region_kwargs=region_kwargs,
+                label=label,
+                event=event,
+            )
+
+        return output
