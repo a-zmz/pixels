@@ -514,32 +514,7 @@ class Stream:
         return output
 
 
-    @cacheable(cache_format="zarr")
-    def align_events(self, label, event, units=None, sigma=None):
-        # map trials
-        (_, _, _, start_t, _, trial_ids) = self._map_trials(label, event)
-
-        # get position of the event
-        positions = self.get_vr_variable(
-            label,
-            event,
-            None,
-            "position_in_tunnel",
-        )
-
-        # get event count
-        event_count = np.arange(0, len(trial_ids))
-        # create multiindex with starts
-        cols_with_count = pd.MultiIndex.from_arrays(
-            [
-                positions.columns.get_level_values("start"),
-                positions.columns.get_level_values("trial"),
-                event_count,
-            ],
-            names=("start", "trial", "count"),
-        )
-        positions.columns = cols_with_count
-
+    def _align_spike_events(self, units, sigma, start_t, trial_ids):
         # pad ends with 1 second extra to remove edge effects from convolution,
         # during of event is 2s (pre + post)
         scan_pad = self.SAMPLE_RATE
@@ -571,7 +546,6 @@ class Stream:
         ] - cursor_duration
         cursor += samples
 
-        output = {}
         event_fr = {}
         event_spiked = {}
         for i, start in enumerate(start_t):
@@ -652,12 +626,66 @@ class Stream:
         fr.index = spiked.index
         fr.columns.names = ["unit"]
 
-        # use second for position index
-        positions.index = spiked.index.get_level_values("time").unique()
+        return fr, spiked
 
-        output["spiked"] = spiked
-        output["fr"] = fr
-        output["positions"] = positions
+
+    def _align_lfp_events(region, sigma, start_t, trial_ids):
+        assert 0
+        # TODO dec 30 2026
+        return lfp
+
+
+    @cacheable(cache_format="zarr")
+    def align_events(self, data, label, event, units=None, sigma=None):
+        # map trials
+        (_, _, _, start_t, _, trial_ids) = self._map_trials(label, event)
+
+        output = {}
+        if "spikes" in data:
+            output["fr"], output["spiked"] = self._align_spike_events(
+                units,
+                sigma,
+                start_t,
+                trial_ids,
+            )
+        elif "lfp" in data:
+            output["lfp"] = self._align_lfp_events(
+                units,
+                sigma,
+                start_t,
+                trial_ids,
+            )
+        else:
+            raise NotImplementedError(
+                "> Other types of data are not implemented."
+            )
+
+        if "VR" in type(self.session).__name__:
+            # get position of the event
+            positions = self.get_vr_variable(
+                label,
+                event,
+                None,
+                "position_in_tunnel",
+            )
+
+            # get event count
+            event_count = np.arange(0, len(trial_ids))
+            # create multiindex with starts
+            cols_with_count = pd.MultiIndex.from_arrays(
+                [
+                    positions.columns.get_level_values("start"),
+                    positions.columns.get_level_values("trial"),
+                    event_count,
+                ],
+                names=("start", "trial", "count"),
+            )
+            positions.columns = cols_with_count
+            # use second for position index
+            positions.index = (
+                output["spiked"].index.get_level_values("time").unique()
+            )
+            output["positions"] = positions
 
         return output
 
@@ -710,8 +738,14 @@ class Stream:
                 f"in <{label.name}> trials."
             )
             return self.align_events(
-                label, event, units=units, sigma=sigma,
+                data="spikes", label, event, units=units, sigma=sigma,
             )
+        elif "lfp_event" in data:
+            logging.info(
+                f"\n> Indexing into aligned trials to get lfp in "
+                f"{units} to {event.name} event in <{label.name}> trials."
+            )
+            return self.align_events(data="lfp", label, event, units=units)
         else:
             raise NotImplementedError(
                 "> Other types of alignment are not implemented."
