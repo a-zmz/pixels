@@ -3053,7 +3053,7 @@ class Behaviour(ABC):
         return output
 
 
-    def get_csd(self, region_kwargs, label, event)
+    def get_csd(self, region_kwargs, label, event):
         """
         Get cortex LFP CSD aligning to the onset of a sensory stim.
         """

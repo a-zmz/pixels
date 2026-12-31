@@ -738,14 +738,17 @@ class Stream:
                 f"in <{label.name}> trials."
             )
             return self.align_events(
-                data="spikes", label, event, units=units, sigma=sigma,
+                data="spikes", label=label, event=event, units=units,
+                sigma=sigma,
             )
         elif "lfp_event" in data:
             logging.info(
                 f"\n> Indexing into aligned trials to get lfp in "
                 f"{units} to {event.name} event in <{label.name}> trials."
             )
-            return self.align_events(data="lfp", label, event, units=units)
+            return self.align_events(
+                data="lfp", label=label, event=event, units=units
+            )
         else:
             raise NotImplementedError(
                 "> Other types of alignment are not implemented."
@@ -2082,13 +2085,13 @@ class Stream:
 
     def get_csd(self, region_kwargs, label, event):
 
-            trials = self.align_trials(
-                units=units, # NOTE: ALWAYS the first arg
-                data="lfp", # NOTE: ALWAYS the second arg
-                label=label,
-                event=event,
-                sigma=sigma,
-                end_event=end_event,
-            )
+        trials = self.align_trials(
+            units=units, # NOTE: ALWAYS the first arg
+            data="lfp", # NOTE: ALWAYS the second arg
+            label=label,
+            event=event,
+            sigma=sigma,
+            end_event=end_event,
+        )
 
         return csd

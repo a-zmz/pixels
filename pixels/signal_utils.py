@@ -1,8 +1,6 @@
 """
 This module provides functions that operate on signal data.
 """
-
-
 import time
 from pathlib import Path
 
@@ -16,6 +14,7 @@ import pandas as pd
 import scipy.signal
 from scipy.signal.windows import gaussian
 from scipy.ndimage import gaussian_filter, gaussian_filter1d, convolve1d
+import quantities as pq
 
 from pixels import ioutils, PixelsError
 
